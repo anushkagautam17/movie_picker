@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Movie Picker
 
-## Getting Started
+Tell it how you feel and how long you've got. It hands you **one** film to watch tonight.
 
-First, run the development server:
+Single-tenant by design: no accounts, no login, runs on your machine for you.
+
+- **Mood-first** — pick one of 8 moods; optionally override the genres it implies
+- **Time-aware** — Quick / Standard / Long haul / Any
+- **One pick, not a wall** — shuffle until something lands
+- **Remembers** — "Seen it" never comes back; ♡ saves to your watchlist
+- **India streaming** — shows what's on Netflix / Prime Video / JioHotstar, with an
+  optional "only what I can stream" filter
+
+## Setup
+
+### 1. Get a TMDB API key (free)
+
+1. Go to <https://www.themoviedb.org/signup> and create an account.
+2. Verify your email, then sign in.
+3. Open <https://www.themoviedb.org/settings/api>.
+4. Click **Request an API Key** and choose **Developer**.
+5. Accept the terms. On the application form, any honest answer works — it's a personal
+   project, URL can be `http://localhost:3000`, description can be
+   "personal movie recommendation app".
+6. Once approved (usually instant), the API page shows two credentials. Copy the
+   **API Read Access Token** — the long one that starts with `eyJ`, *not* the short
+   32-character API Key.
+
+### 2. Configure the app
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Paste the token into `.env`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+TMDB_ACCESS_TOKEN=eyJhbGciOi...
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The token is only ever read on the server — it never reaches your browser.
 
-## Learn More
+### 3. Install and run
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npx prisma migrate dev
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open <http://localhost:3000>.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Commands
 
-## Deploy on Vercel
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the app |
+| `npm test` | Unit + route tests (Vitest) |
+| `npm run test:e2e` | Browser tests (Playwright) |
+| `npm run build` | Production build |
+| `npx prisma studio` | Browse your seen/saved data |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## How it works
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Each mood in [`src/lib/moods.ts`](src/lib/moods.ts) is a plain config object — genres to
+include, genres to exclude, a rating floor, a sort order. That gets turned into TMDB
+`/discover` parameters by [`src/lib/query.ts`](src/lib/query.ts).
+
+If your filters return nothing, [`src/lib/relax.ts`](src/lib/relax.ts) drops them in a
+fixed order — streaming filter, then runtime, then genre override, then the rating floor —
+and the UI tells you which one it dropped.
+
+Tuning the recommendations means editing `moods.ts`. That's the intended way to make it
+yours.
