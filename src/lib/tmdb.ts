@@ -1,7 +1,8 @@
 import { WATCH_REGION, isMyProvider } from "./providers";
 import type { DiscoverQuery } from "./query";
 
-const TMDB_BASE = "https://api.themoviedb.org/3";
+/** Overridable so the e2e suite can point at a local stub. */
+const TMDB_BASE = process.env.TMDB_BASE_URL ?? "https://api.themoviedb.org/3";
 const IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 /** Thrown when `.env` has no TMDB token, so the UI can explain rather than crash. */

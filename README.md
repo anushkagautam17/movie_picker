@@ -43,8 +43,9 @@ The token is only ever read on the server — it never reaches your browser.
 ### 3. Install and run
 
 ```bash
-npm install
-npx prisma migrate dev
+npm install                # also generates the Prisma client
+npx prisma migrate dev     # creates dev.db
+npm run tmdb:check         # confirms your token and the hard-coded IDs
 npm run dev
 ```
 
@@ -56,9 +57,12 @@ Open <http://localhost:3000>.
 |---|---|
 | `npm run dev` | Start the app |
 | `npm test` | Unit + route tests (Vitest) |
-| `npm run test:e2e` | Browser tests (Playwright) |
+| `npm run test:e2e` | Browser tests (Playwright, against a stubbed TMDB) |
+| `npm run tmdb:check` | Verify your token and the genre/provider IDs |
 | `npm run build` | Production build |
 | `npx prisma studio` | Browse your seen/saved data |
+
+First e2e run only: `npx playwright install chromium`.
 
 ## How it works
 
@@ -70,5 +74,27 @@ If your filters return nothing, [`src/lib/relax.ts`](src/lib/relax.ts) drops the
 fixed order — streaming filter, then runtime, then genre override, then the rating floor —
 and the UI tells you which one it dropped.
 
-Tuning the recommendations means editing `moods.ts`. That's the intended way to make it
-yours.
+Your seen list and watchlist live in a local SQLite file (`dev.db`) via Prisma. There is no
+user table — single tenant means one user, so there's nobody to scope rows to.
+
+### Making it yours
+
+| Want to change | Edit |
+|---|---|
+| What a mood means | [`src/lib/moods.ts`](src/lib/moods.ts) |
+| Which languages are in the pool | [`src/lib/languages.ts`](src/lib/languages.ts) |
+| Your streaming subscriptions | [`src/lib/providers.ts`](src/lib/providers.ts) |
+| The time buckets | [`src/lib/time.ts`](src/lib/time.ts) |
+
+After editing `providers.ts`, run `npm run tmdb:check` — a wrong provider ID fails
+silently, by returning nothing.
+
+## Tests
+
+Vitest covers the mood mapping, genre-override semantics, time buckets, every rung of the
+relaxation ladder, request validation and the API routes (TMDB mocked at the module
+boundary).
+
+Playwright drives a real browser against a built app and a local TMDB stub
+([`e2e/mock-tmdb.mjs`](e2e/mock-tmdb.mjs)) — no API token needed, and it uses a throwaway
+database so your real seen list is never touched.
