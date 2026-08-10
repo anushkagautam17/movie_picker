@@ -15,14 +15,20 @@ export function errorResponse(error: unknown): Response {
     );
   }
   if (error instanceof TmdbError) {
-    const status = error.status === 404 ? 404 : 502;
-    return json(
-      {
-        code: error.status === 404 ? "NOT_FOUND" : "TMDB_ERROR",
-        error: `TMDB request failed (${error.status}).`,
-      },
-      status,
-    );
+    if (error.status === 404) {
+      return json({ code: "NOT_FOUND", error: "TMDB has no such film." }, 404);
+    }
+    // Status 0 means we never got a response at all.
+    if (error.status === 0) {
+      return json(
+        {
+          code: "TMDB_ERROR",
+          error: "Couldn't reach TMDB — the connection dropped. Try again in a moment.",
+        },
+        502,
+      );
+    }
+    return json({ code: "TMDB_ERROR", error: `TMDB request failed (${error.status}).` }, 502);
   }
   return json({ code: "TMDB_ERROR", error: "Something went wrong fetching recommendations." }, 500);
 }

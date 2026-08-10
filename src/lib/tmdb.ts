@@ -31,8 +31,15 @@ function accessToken(): string {
 }
 
 /** Attempts per request, including the first. */
-export const MAX_ATTEMPTS = 3;
-const RETRY_BASE_DELAY_MS = 250;
+export const MAX_ATTEMPTS = 4;
+
+/**
+ * Backoff grows 400ms, 1.2s, 3.6s. Observed resets come in bursts lasting
+ * several seconds, so retrying immediately just spends attempts inside the
+ * same burst.
+ */
+const RETRY_BASE_DELAY_MS = 400;
+const RETRY_FACTOR = 3;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -65,7 +72,7 @@ async function fetchWithRetry(url: string, headers: Record<string, string>): Pro
       if (attempt === MAX_ATTEMPTS) break;
     }
 
-    await sleep(RETRY_BASE_DELAY_MS * attempt);
+    await sleep(RETRY_BASE_DELAY_MS * RETRY_FACTOR ** (attempt - 1));
   }
 
   if (lastError instanceof TmdbError) throw lastError;
