@@ -1,9 +1,5 @@
+import type { ApiErrorBody } from "./api-types";
 import { MissingTokenError, TmdbError } from "./tmdb";
-
-export interface ApiErrorBody {
-  code: "NO_API_KEY" | "TMDB_ERROR" | "BAD_REQUEST" | "NOT_FOUND";
-  error: string;
-}
 
 /**
  * Turn a thrown error into a response the UI can act on.

@@ -1,20 +1,8 @@
 import { badRequest, errorResponse } from "@/lib/api-errors";
+import type { RecommendResponse } from "@/lib/api-types";
 import { parsePickerRequest } from "@/lib/parse";
 import { findCandidates } from "@/lib/recommend";
-import { discover, getMovie, type MoviePick } from "@/lib/tmdb";
-import type { RelaxStep } from "@/lib/relax";
-
-export interface RecommendResponse {
-  /** The film to show, already hydrated with runtime and providers. */
-  pick: MoviePick | null;
-  /** TMDB ids to fall back on for "Show me another", in order. */
-  queue: number[];
-  /** Set when the relaxation ladder had to give something up. */
-  message: string | null;
-  step: RelaxStep;
-  page: number;
-  hasMorePages: boolean;
-}
+import { discover, getMovie } from "@/lib/tmdb";
 
 export async function POST(request: Request) {
   let body: unknown;
