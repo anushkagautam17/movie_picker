@@ -3,6 +3,10 @@ import { MissingTokenError, TmdbError, type MoviePick } from "@/lib/tmdb";
 
 const discover = vi.fn();
 const getMovie = vi.fn();
+const getSeenIds = vi.fn(async () => new Set<number>());
+
+// Keep the route off the real SQLite file.
+vi.mock("@/lib/library", () => ({ getSeenIds: () => getSeenIds() }));
 
 vi.mock("@/lib/tmdb", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/tmdb")>();
@@ -44,6 +48,8 @@ function pick(id: number): MoviePick {
 beforeEach(() => {
   discover.mockReset();
   getMovie.mockReset();
+  getSeenIds.mockReset();
+  getSeenIds.mockResolvedValue(new Set<number>());
 });
 
 describe("POST /api/recommend", () => {
@@ -86,6 +92,22 @@ describe("POST /api/recommend", () => {
 
     await POST(post(validBody));
     expect(getMovie).toHaveBeenCalledTimes(1);
+  });
+
+  it("never recommends a film already marked seen", async () => {
+    getSeenIds.mockResolvedValue(new Set([1]));
+    discover.mockResolvedValue({
+      results: [
+        { id: 1, title: "Seen", original_language: "en", poster_path: null, backdrop_path: null, vote_average: 7, overview: "" },
+        { id: 2, title: "Fresh", original_language: "en", poster_path: null, backdrop_path: null, vote_average: 7, overview: "" },
+      ],
+      total_pages: 1,
+    });
+    getMovie.mockImplementation(async (id: number) => pick(id));
+
+    const body = await (await POST(post(validBody))).json();
+    expect(body.pick.id).toBe(2);
+    expect(body.queue).not.toContain(1);
   });
 
   it("returns a null pick when nothing matches at any rung", async () => {

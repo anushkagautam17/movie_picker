@@ -1,0 +1,26 @@
+// Single-tenant by design: there is no user table, because there is one user.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// A film you've watched. Excluded from every future recommendation.
+model SeenMovie {
+  tmdbId Int      @id
+  title  String
+  seenAt DateTime @default(now())
+}
+
+/// A film you bookmarked for later. Shown on /watchlist.
+model SavedMovie {
+  tmdbId    Int      @id
+  title     String
+  posterUrl String?
+  year      Int?
+  savedAt   DateTime @default(now())
+}

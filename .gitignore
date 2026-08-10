@@ -50,3 +50,12 @@ prisma/*.db
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+# Agent skill packs installed by `prisma init`, not part of this app.
+# Delete these lines if you'd rather track them.
+/.agents/
+/.claude/
+/.windsurf/
+/skills-lock.json

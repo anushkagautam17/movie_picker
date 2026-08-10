@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PickerControls } from "./PickerControls";
 import { ResultCard } from "./ResultCard";
 import { SetupNotice } from "./SetupNotice";
@@ -24,10 +24,28 @@ export function Picker() {
   const [page, setPage] = useState(1);
   const [hasMorePages, setHasMorePages] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  /** Films skipped this session. Made durable in the next milestone. */
+  /**
+   * Films marked seen since the page loaded. The server already filters the
+   * durable list, but the queue in memory was fetched before the mark.
+   */
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
 
   const busy = status === "loading";
+
+  // Without this, a film you saved yesterday would show an empty heart today.
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/saved")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((entries: { tmdbId: number }[]) => {
+        if (!cancelled) setSavedIds(new Set(entries.map((entry) => entry.tmdbId)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function fetchRecommendation(nextPage: number) {
     if (!moodId) return;
@@ -104,7 +122,40 @@ export function Picker() {
     if (!pick) return;
     const next = new Set(skipped).add(pick.id);
     setSkipped(next);
+    // Move on straight away; recording it is not worth a wait.
+    void fetch("/api/seen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tmdbId: pick.id, title: pick.title }),
+    });
     another(next);
+  }
+
+  async function toggleSave() {
+    if (!pick) return;
+    const alreadySaved = savedIds.has(pick.id);
+
+    setSavedIds((current) => {
+      const next = new Set(current);
+      if (alreadySaved) next.delete(pick.id);
+      else next.add(pick.id);
+      return next;
+    });
+
+    if (alreadySaved) {
+      await fetch(`/api/saved?id=${pick.id}`, { method: "DELETE" });
+    } else {
+      await fetch("/api/saved", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tmdbId: pick.id,
+          title: pick.title,
+          posterUrl: pick.posterUrl,
+          year: pick.year,
+        }),
+      });
+    }
   }
 
   function toggleGenre(id: number) {
@@ -154,8 +205,10 @@ export function Picker() {
           pick={pick}
           why={getMood(moodId).blurb}
           busy={busy}
+          saved={savedIds.has(pick.id)}
           onAnother={() => another()}
           onSeen={markSeen}
+          onToggleSave={() => void toggleSave()}
         />
       ) : null}
     </div>

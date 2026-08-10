@@ -8,8 +8,10 @@ interface ResultCardProps {
   /** The mood's blurb — the "why this matched" line. */
   why: string;
   busy: boolean;
+  saved: boolean;
   onAnother: () => void;
   onSeen: () => void;
+  onToggleSave: () => void;
 }
 
 export function formatRuntime(minutes: number | null): string | null {
@@ -21,7 +23,15 @@ export function formatRuntime(minutes: number | null): string | null {
   return `${hours}h ${rest}m`;
 }
 
-export function ResultCard({ pick, why, busy, onAnother, onSeen }: ResultCardProps) {
+export function ResultCard({
+  pick,
+  why,
+  busy,
+  saved,
+  onAnother,
+  onSeen,
+  onToggleSave,
+}: ResultCardProps) {
   const runtime = formatRuntime(pick.runtime);
   const facts = [pick.year, runtime, pick.rating > 0 ? `★ ${pick.rating.toFixed(1)}` : null].filter(
     Boolean,
@@ -97,6 +107,19 @@ export function ResultCard({ pick, why, busy, onAnother, onSeen }: ResultCardPro
               className="rounded-full border border-border px-6 py-2.5 transition-colors hover:border-muted hover:bg-surface-raised disabled:opacity-40"
             >
               Seen it
+            </button>
+            <button
+              type="button"
+              onClick={onToggleSave}
+              aria-pressed={saved}
+              className={[
+                "rounded-full border px-6 py-2.5 transition-colors",
+                saved
+                  ? "border-accent text-accent"
+                  : "border-border hover:border-muted hover:bg-surface-raised",
+              ].join(" ")}
+            >
+              {saved ? "♥ Saved" : "♡ Save"}
             </button>
           </div>
         </div>

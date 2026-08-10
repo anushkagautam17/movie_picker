@@ -1,0 +1,15 @@
+-- CreateTable
+CREATE TABLE "SeenMovie" (
+    "tmdbId" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "title" TEXT NOT NULL,
+    "seenAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
+CREATE TABLE "SavedMovie" (
+    "tmdbId" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "title" TEXT NOT NULL,
+    "posterPath" TEXT,
+    "year" INTEGER,
+    "savedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
