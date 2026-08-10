@@ -15,17 +15,33 @@ if (!token) {
   process.exit(1);
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function tmdb<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const url = `https://api.themoviedb.org/3${path}?${new URLSearchParams(params)}`;
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-  });
-  if (!response.ok) {
-    console.error(`TMDB ${response.status} for ${path}`);
-    if (response.status === 401) console.error("That token was rejected. Check .env.");
-    process.exit(1);
+
+  // Connections to TMDB get reset in bursts on some networks.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      });
+      if (!response.ok) {
+        console.error(`TMDB ${response.status} for ${path}`);
+        if (response.status === 401) console.error("That token was rejected. Check .env.");
+        process.exit(1);
+      }
+      return (await response.json()) as T;
+    } catch (error) {
+      if (attempt === 3) {
+        console.error(`Could not reach TMDB after 3 attempts: ${String(error)}`);
+        process.exit(1);
+      }
+      await sleep(500 * attempt);
+    }
   }
-  return (await response.json()) as T;
+
+  throw new Error("unreachable");
 }
 
 let problems = 0;

@@ -7,12 +7,24 @@ import { createServer } from "node:http";
 
 const PORT = Number(process.env.MOCK_TMDB_PORT ?? 4010);
 
-/** Three English films; Hindi and Korean deliberately return nothing. */
+/**
+ * Three English films; Hindi and Korean deliberately return nothing.
+ *
+ * Runtimes differ on purpose, and /discover returns all three whatever the
+ * runtime filter says — that mirrors TMDB, whose runtime filter leaks films
+ * that its own details endpoint reports as far longer. Only Alpha fits "Quick".
+ */
 const CATALOGUE = [
-  { id: 101, title: "Alpha Test Film" },
-  { id: 102, title: "Beta Test Film" },
-  { id: 103, title: "Gamma Test Film" },
+  { id: 101, title: "Alpha Test Film", runtime: 85 },
+  { id: 102, title: "Beta Test Film", runtime: 100 },
+  { id: 103, title: "Gamma Test Film", runtime: 140 },
+  { id: 104, title: "Delta Test Film", runtime: 88 },
+  { id: 105, title: "Epsilon Test Film", runtime: 120 },
+  { id: 106, title: "Zeta Test Film", runtime: 150 },
 ];
+
+/** The only two that fit the "Quick" bucket. */
+export const SHORT_FILM_IDS = [101, 104];
 
 function discoverResult({ id, title }) {
   return {
@@ -27,12 +39,12 @@ function discoverResult({ id, title }) {
   };
 }
 
-function details({ id, title }) {
+function details({ id, title, runtime }) {
   return {
     id,
     title,
     overview: `${title} is a fixture used by the end-to-end tests.`,
-    runtime: 100,
+    runtime,
     release_date: "2016-05-01",
     vote_average: 7.5,
     poster_path: null,

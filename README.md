@@ -77,6 +77,28 @@ and the UI tells you which one it dropped.
 Your seen list and watchlist live in a local SQLite file (`dev.db`) via Prisma. There is no
 user table — single tenant means one user, so there's nobody to scope rows to.
 
+### TMDB's runtime filter can't be trusted
+
+TMDB's `/discover` runtime filter disagrees with TMDB's own details endpoint. A single
+"under 90 minutes" search came back with 10 of 17 films longer than that — the worst was
+115 minutes.
+
+So the app checks the real runtime itself ([`fitsBucket`](src/lib/time.ts)) and skips the
+films TMDB got wrong ([`choosePick`](src/lib/pick.ts)). If nothing in the first ten
+candidates genuinely fits, it shows the closest one and says so rather than quietly
+handing you a two-hour film labelled "Quick".
+
+## Troubleshooting
+
+**`EPERM: operation not permitted, unlink '.next\...'` during a build.** OneDrive is
+holding files in `.next` open. Delete the folder and retry (`rm -rf .next`). To stop it
+recurring, exclude `.next` from OneDrive sync, or keep the project outside your OneDrive
+folder.
+
+**`fetch failed` / `ECONNRESET` reaching TMDB.** Connections to TMDB get reset in bursts on
+some networks. The app retries three times per request, so this usually recovers on its
+own; if `npm run tmdb:check` fails, run it again.
+
 ### Making it yours
 
 | Want to change | Edit |

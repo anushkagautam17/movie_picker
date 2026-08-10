@@ -13,6 +13,14 @@ export interface RecommendResponse {
   hasMorePages: boolean;
 }
 
+export interface PickResponse {
+  pick: MoviePick | null;
+  /** The queue with everything consumed by this call removed. */
+  queue: number[];
+  /** Set when the chosen film overshot the requested time bucket. */
+  message: string | null;
+}
+
 export interface ApiErrorBody {
   code: "NO_API_KEY" | "TMDB_ERROR" | "BAD_REQUEST" | "NOT_FOUND";
   error: string;

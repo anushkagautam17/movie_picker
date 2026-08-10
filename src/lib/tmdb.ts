@@ -30,14 +30,53 @@ function accessToken(): string {
   return token;
 }
 
+/** Attempts per request, including the first. */
+export const MAX_ATTEMPTS = 3;
+const RETRY_BASE_DELAY_MS = 250;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Rate limiting and TMDB's own hiccups are worth another go; a 404 isn't. */
+function isRetriableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/**
+ * Fetch with a couple of retries.
+ *
+ * Connections to TMDB get reset in bursts on some networks, and an intermittent
+ * ECONNRESET shouldn't surface to you as "something went wrong" when the next
+ * attempt would have worked.
+ */
+async function fetchWithRetry(url: string, headers: Record<string, string>): Promise<Response> {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(url, { headers, cache: "no-store" });
+      if (isRetriableStatus(response.status) && attempt < MAX_ATTEMPTS) {
+        lastError = new TmdbError(response.status, `TMDB ${response.status}`);
+      } else {
+        return response;
+      }
+    } catch (error) {
+      // A network-level failure: no response at all.
+      lastError = error;
+      if (attempt === MAX_ATTEMPTS) break;
+    }
+
+    await sleep(RETRY_BASE_DELAY_MS * attempt);
+  }
+
+  if (lastError instanceof TmdbError) throw lastError;
+  throw new TmdbError(0, `Could not reach TMDB after ${MAX_ATTEMPTS} attempts`);
+}
+
 async function tmdbFetch<T>(path: string, params?: URLSearchParams): Promise<T> {
   const url = `${TMDB_BASE}${path}${params ? `?${params}` : ""}`;
-  const response = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${accessToken()}`,
-      Accept: "application/json",
-    },
-    cache: "no-store",
+  const response = await fetchWithRetry(url, {
+    Authorization: `Bearer ${accessToken()}`,
+    Accept: "application/json",
   });
 
   if (!response.ok) {

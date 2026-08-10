@@ -27,3 +27,20 @@ export function getTimeBucket(id: TimeBucketId): TimeBucket {
 export function isTimeBucketId(value: unknown): value is TimeBucketId {
   return typeof value === "string" && BUCKETS_BY_ID.has(value as TimeBucketId);
 }
+
+/**
+ * Does a film's real runtime satisfy the bucket?
+ *
+ * TMDB's `with_runtime` filter disagrees with TMDB's own details endpoint — a
+ * `with_runtime.lte=90` search happily returns 115-minute films. So the bound
+ * gets enforced here, against the runtime we actually display.
+ *
+ * An unknown runtime passes: we can't prove it violates the bucket, and
+ * rejecting it would silently drop films over missing metadata.
+ */
+export function fitsBucket(runtime: number | null | undefined, bucket: TimeBucket): boolean {
+  if (runtime === null || runtime === undefined || runtime <= 0) return true;
+  if (bucket.runtimeGte !== undefined && runtime < bucket.runtimeGte) return false;
+  if (bucket.runtimeLte !== undefined && runtime > bucket.runtimeLte) return false;
+  return true;
+}

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { PickerControls } from "./PickerControls";
 import { ResultCard } from "./ResultCard";
 import { SetupNotice } from "./SetupNotice";
-import type { ApiErrorBody, RecommendResponse } from "@/lib/api-types";
+import type { ApiErrorBody, PickResponse, RecommendResponse } from "@/lib/api-types";
 import { getMood, type MoodId } from "@/lib/moods";
 import type { TimeBucketId } from "@/lib/time";
 import type { MoviePick } from "@/lib/tmdb";
@@ -85,18 +85,32 @@ export function Picker() {
   }
 
   async function showQueued(ids: number[]) {
-    const [next, ...rest] = ids;
     setStatus("loading");
     try {
-      const response = await fetch(`/api/movie/${next}`);
+      // The server walks the queue: it skips films whose real runtime
+      // contradicts TMDB's own runtime filter.
+      const response = await fetch("/api/pick", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queue: ids, timeBucket }),
+      });
       if (!response.ok) {
         setError((await response.json()) as ApiErrorBody);
         setStatus("error");
         return;
       }
-      setPick((await response.json()) as MoviePick);
-      setQueue(rest);
-      setStatus("ready");
+
+      const data = (await response.json()) as PickResponse;
+      setQueue(data.queue);
+      setMessage(data.message);
+
+      if (data.pick) {
+        setPick(data.pick);
+        setStatus("ready");
+      } else {
+        // The queue was all unusable; go back to TMDB.
+        void fetchRecommendation(hasMorePages ? page + 1 : 1);
+      }
     } catch {
       setError({ code: "TMDB_ERROR", error: "Couldn't reach the server." });
       setStatus("error");
@@ -118,22 +132,56 @@ export function Picker() {
     }
   }
 
-  function markSeen() {
+  /**
+   * Waits for the write before moving on. Firing and forgetting loses the
+   * record if you navigate straight after, which defeats the whole point of
+   * a durable seen list.
+   */
+  async function markSeen() {
     if (!pick) return;
     const next = new Set(skipped).add(pick.id);
     setSkipped(next);
-    // Move on straight away; recording it is not worth a wait.
-    void fetch("/api/seen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tmdbId: pick.id, title: pick.title }),
-    });
+    setStatus("loading");
+
+    try {
+      await fetch("/api/seen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tmdbId: pick.id, title: pick.title }),
+      });
+    } catch {
+      // Still move on; the in-memory skip keeps this session sensible.
+    }
+
     another(next);
   }
 
+  /**
+   * The heart flips only once the write lands, so what you see always matches
+   * what's on disk — an optimistic flip can survive a request that didn't.
+   */
   async function toggleSave() {
     if (!pick) return;
     const alreadySaved = savedIds.has(pick.id);
+
+    try {
+      if (alreadySaved) {
+        await fetch(`/api/saved?id=${pick.id}`, { method: "DELETE" });
+      } else {
+        await fetch("/api/saved", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tmdbId: pick.id,
+            title: pick.title,
+            posterUrl: pick.posterUrl,
+            year: pick.year,
+          }),
+        });
+      }
+    } catch {
+      return;
+    }
 
     setSavedIds((current) => {
       const next = new Set(current);
@@ -141,21 +189,6 @@ export function Picker() {
       else next.add(pick.id);
       return next;
     });
-
-    if (alreadySaved) {
-      await fetch(`/api/saved?id=${pick.id}`, { method: "DELETE" });
-    } else {
-      await fetch("/api/saved", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tmdbId: pick.id,
-          title: pick.title,
-          posterUrl: pick.posterUrl,
-          year: pick.year,
-        }),
-      });
-    }
   }
 
   function toggleGenre(id: number) {
@@ -207,7 +240,7 @@ export function Picker() {
           busy={busy}
           saved={savedIds.has(pick.id)}
           onAnother={() => another()}
-          onSeen={markSeen}
+          onSeen={() => void markSeen()}
           onToggleSave={() => void toggleSave()}
         />
       ) : null}

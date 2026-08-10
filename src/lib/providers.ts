@@ -23,7 +23,8 @@ export interface Provider {
 export const MY_PROVIDERS: Provider[] = [
   { id: 8, name: "Netflix", label: "Netflix" },
   { id: 119, name: "Amazon Prime Video", label: "Prime Video" },
-  { id: 122, name: "JioHotstar", label: "JioHotstar" },
+  // 2336, not the 122 of the old Disney+ Hotstar listing.
+  { id: 2336, name: "JioHotstar", label: "JioHotstar" },
 ];
 
 export const MY_PROVIDER_IDS = MY_PROVIDERS.map((p) => p.id);

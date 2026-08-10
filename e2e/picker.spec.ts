@@ -20,10 +20,13 @@ test.describe("picking a film", () => {
     await find.click();
 
     await expect(page.locator(card)).toBeVisible();
-    await expect(page.locator(card).getByRole("heading")).toContainText("Test Film");
-    // Runtime and rating come from the details call, not discover.
-    await expect(page.locator(card).getByText("1h 40m")).toBeVisible();
+    // The stub returns every film whatever the runtime filter says, just as
+    // TMDB does. Only Alpha (85m) and Delta (88m) fit "Quick", so anything
+    // else here would mean the runtime rule isn't being enforced.
+    await expect(page.locator(card).getByRole("heading")).toHaveText(/Alpha|Delta/);
+    await expect(page.locator(card).getByText(/1h 2[58]m/)).toBeVisible();
     await expect(page.locator(card).getByText("Netflix")).toBeVisible();
+    await expect(page.getByText(/Nothing that short matched/)).toBeHidden();
   });
 
   test("shuffle offers a different film", async ({ page }) => {
@@ -61,6 +64,29 @@ test.describe("picking a film", () => {
       await expect(title).not.toHaveText(seenTitle ?? "");
       await page.getByRole("button", { name: "Show me another" }).click();
     }
+  });
+});
+
+test.describe("runtime honesty", () => {
+  test("says so when nothing fits the time bucket", async ({ page, request }) => {
+    // Seed via the API rather than by clicking through shuffle: this needs an
+    // exact pair of films marked seen, and reading a heading straight after a
+    // click races the re-render.
+    for (const [tmdbId, title] of [
+      [101, "Alpha Test Film"],
+      [104, "Delta Test Film"],
+    ] as const) {
+      await request.post("/api/seen", { data: { tmdbId, title } });
+    }
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Cozy" }).click();
+    await page.getByRole("button", { name: "Quick", exact: false }).first().click();
+    await page.getByRole("button", { name: "Find me a film" }).click();
+
+    // Every remaining film overshoots, so it must say so rather than pretend.
+    await expect(page.getByText(/Nothing that short matched/)).toBeVisible();
+    await expect(page.locator(card)).toBeVisible();
   });
 });
 
