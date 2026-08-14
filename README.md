@@ -40,12 +40,25 @@ TMDB_ACCESS_TOKEN=eyJhbGciOi...
 
 The token is only ever read on the server — it never reaches your browser.
 
-### 3. Install and run
+### 3. Add a database
+
+Storage is PostgreSQL on [Neon](https://neon.tech). Create a project, then copy both
+connection strings it gives you into `.env`:
+
+```
+DATABASE_URL="…-pooler…"   # pooled — used by the running app
+DIRECT_URL="…"             # direct  — used by `prisma migrate` only
+```
+
+Both are needed. Poolers can't run the DDL that migrations issue, and serverless
+functions open a connection each, so the app must use the pooled endpoint.
+
+### 4. Install and run
 
 ```bash
-npm install                # also generates the Prisma client
-npx prisma migrate dev     # creates dev.db
-npm run tmdb:check         # confirms your token and the hard-coded IDs
+npm install                  # also generates the Prisma client
+npx prisma migrate deploy    # creates the tables
+npm run tmdb:check           # confirms your token and the hard-coded IDs
 npm run dev
 ```
 
@@ -59,10 +72,26 @@ Open <http://localhost:3000>.
 | `npm test` | Unit + route tests (Vitest) |
 | `npm run test:e2e` | Browser tests (Playwright, against a stubbed TMDB) |
 | `npm run tmdb:check` | Verify your token and the genre/provider IDs |
-| `npm run build` | Production build |
+| `npm run db:restore` | Re-insert the rows in `prisma/backup-2026-08-14.json` |
+| `npm run build` | Production build (no migrations) |
 | `npx prisma studio` | Browse your seen/saved data |
 
 First e2e run only: `npx playwright install chromium`.
+
+## Deploying to Vercel
+
+1. Set `TMDB_ACCESS_TOKEN`, `DATABASE_URL` (pooled) and `DIRECT_URL` (direct) in the
+   Vercel project's environment variables.
+2. Push. Vercel runs the `vercel-build` script, which applies migrations before
+   building: `prisma migrate deploy && next build`.
+
+`build` deliberately stays as plain `next build`, so running a local build can never
+apply migrations to production. `postinstall` handles `prisma generate`, which matters
+because the generated client is gitignored.
+
+> **This app has no authentication.** It was built single-tenant — one user, no login.
+> On a public URL, anyone with the link can read and change your watchlist and seen list.
+> Use Vercel's deployment protection, or add auth, before sharing the URL.
 
 ## How it works
 
@@ -74,8 +103,8 @@ If your filters return nothing, [`src/lib/relax.ts`](src/lib/relax.ts) drops the
 fixed order — streaming filter, then runtime, then genre override, then the rating floor —
 and the UI tells you which one it dropped.
 
-Your seen list and watchlist live in a local SQLite file (`dev.db`) via Prisma. There is no
-user table — single tenant means one user, so there's nobody to scope rows to.
+Your seen list and watchlist live in PostgreSQL (Neon) via Prisma. There is no user table —
+single tenant means one user, so there's nobody to scope rows to.
 
 ### TMDB's runtime filter can't be trusted
 
@@ -96,8 +125,17 @@ recurring, exclude `.next` from OneDrive sync, or keep the project outside your 
 folder.
 
 **`fetch failed` / `ECONNRESET` reaching TMDB.** Connections to TMDB get reset in bursts on
-some networks. The app retries three times per request, so this usually recovers on its
-own; if `npm run tmdb:check` fails, run it again.
+some networks. The app makes four attempts per request with backoff, so this usually
+recovers on its own; if `npm run tmdb:check` fails, run it again.
+
+**`prisma migrate` fails but the app works.** Migrations need `DIRECT_URL` — Neon's pooled
+endpoint can't run DDL. Check that the direct string (no `-pooler` in the host) is set.
+
+**`too many connections` from Neon.** The app is using a direct endpoint instead of the
+pooled one. `DATABASE_URL` must be the `-pooler` host.
+
+**`TEST_DATABASE_URL is not set`** when running e2e. The suite wipes its database on every
+run, so it needs a Neon branch of its own — it refuses to run against `DATABASE_URL`.
 
 ### Making it yours
 

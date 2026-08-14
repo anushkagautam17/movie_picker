@@ -1,10 +1,14 @@
 import { defineConfig } from "@playwright/test";
+import "dotenv/config";
 
 const APP_PORT = 3100;
 const MOCK_PORT = 4010;
 
-/** A throwaway database, so the suite never touches your real seen list. */
-const TEST_DATABASE_URL = "file:./e2e-test.db";
+/**
+ * A separate Neon branch, wiped before every run. Never the app database —
+ * e2e/global-setup.ts refuses to run if this matches DATABASE_URL.
+ */
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -34,10 +38,10 @@ export default defineConfig({
       env: {
         TMDB_ACCESS_TOKEN: "e2e-fake-token",
         TMDB_BASE_URL: `http://localhost:${MOCK_PORT}`,
+        // Both, so nothing inherited from .env can reach the real database.
         DATABASE_URL: TEST_DATABASE_URL,
+        DIRECT_URL: TEST_DATABASE_URL,
       },
     },
   ],
 });
-
-export { TEST_DATABASE_URL };

@@ -1,25 +1,35 @@
 import { execSync } from "node:child_process";
-import { rmSync } from "node:fs";
-import path from "node:path";
-
-// Playwright loads this file as CommonJS, so no import.meta here.
-
-const TEST_DB_FILE = "e2e-test.db";
-const TEST_DATABASE_URL = `file:./${TEST_DB_FILE}`;
 
 /**
  * Start every run from an empty database.
  *
  * The suite asserts that a film marked seen never comes back, which only means
- * anything if the seen list starts empty.
+ * anything if the seen list starts empty. `migrate reset` drops and recreates
+ * the schema, so this must never point at a database you care about.
  */
 export default function globalSetup() {
-  const root = process.cwd();
-  rmSync(path.join(root, TEST_DB_FILE), { force: true });
+  const testUrl = process.env.TEST_DATABASE_URL;
 
-  execSync("npx prisma migrate deploy", {
-    cwd: root,
+  if (!testUrl) {
+    throw new Error(
+      "TEST_DATABASE_URL is not set. The e2e suite wipes its database, so it " +
+        "needs a Neon branch of its own — see .env.example.",
+    );
+  }
+
+  // A typo here would drop your real data. Refuse rather than risk it.
+  if (testUrl === process.env.DATABASE_URL || testUrl === process.env.DIRECT_URL) {
+    throw new Error(
+      "TEST_DATABASE_URL matches your app database. Point it at a separate " +
+        "Neon branch — this suite wipes it on every run.",
+    );
+  }
+
+  execSync("npx prisma migrate reset --force --skip-generate", {
+    cwd: process.cwd(),
     stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
+    // Override both: prisma.config.ts prefers DIRECT_URL, and leaving the real
+    // one in scope would send the reset to the wrong database.
+    env: { ...process.env, DATABASE_URL: testUrl, DIRECT_URL: testUrl },
   });
 }

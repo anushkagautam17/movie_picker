@@ -5,7 +5,7 @@ const discover = vi.fn();
 const getMovie = vi.fn();
 const getSeenIds = vi.fn(async () => new Set<number>());
 
-// Keep the route off the real SQLite file.
+// Keep the route off the real database.
 vi.mock("@/lib/library", () => ({ getSeenIds: () => getSeenIds() }));
 
 vi.mock("@/lib/tmdb", async (importOriginal) => {
