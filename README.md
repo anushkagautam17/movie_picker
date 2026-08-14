@@ -135,7 +135,13 @@ endpoint can't run DDL. Check that the direct string (no `-pooler` in the host) 
 pooled one. `DATABASE_URL` must be the `-pooler` host.
 
 **`TEST_DATABASE_URL is not set`** when running e2e. The suite wipes its database on every
-run, so it needs a Neon branch of its own — it refuses to run against `DATABASE_URL`.
+run, so it needs a database of its own — it refuses to run against `DATABASE_URL`.
+
+**e2e fails at `prisma migrate reset`.** Prisma 7 gates that command as a destructive
+action and demands explicit consent, which blocks unattended runs. The suite has not been
+run since the PostgreSQL migration. The narrower fix is to replace the reset in
+[e2e/global-setup.ts](e2e/global-setup.ts) with `prisma migrate deploy` followed by
+`TRUNCATE "SeenMovie", "SavedMovie"` — same clean slate, no gate.
 
 ### Making it yours
 

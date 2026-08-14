@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local scratch notes that may contain credentials or claim links
+*.local.md
+
 # local database (pre-PostgreSQL) and its backups
 *.db
 *.db-journal

@@ -25,7 +25,7 @@ export default function globalSetup() {
     );
   }
 
-  execSync("npx prisma migrate reset --force --skip-generate", {
+  execSync("npx prisma migrate reset --force", {
     cwd: process.cwd(),
     stdio: "inherit",
     // Override both: prisma.config.ts prefers DIRECT_URL, and leaving the real
