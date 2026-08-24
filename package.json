@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=true prisma migrate deploy && next build",
+    "vercel-build": "node scripts/preflight.mjs && PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=true prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
