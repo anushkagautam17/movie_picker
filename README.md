@@ -99,9 +99,22 @@ Do **not** set `TEST_DATABASE_URL` in Vercel — it is only for the local e2e su
 apply migrations to production. `postinstall` handles `prisma generate`, which matters
 because the generated client is gitignored.
 
-> **This app has no authentication.** It was built single-tenant — one user, no login.
-> On a public URL, anyone with the link can read and change your watchlist and seen list.
-> Use Vercel's deployment protection, or add auth, before sharing the URL.
+3. Set `APP_PASSWORD` to lock the deployment (see below). Without it, anyone with
+   the URL can read and change your watchlist.
+
+## The password gate
+
+This app is single-tenant — one user, no accounts — so it uses a single shared password
+rather than a login system.
+
+Set `APP_PASSWORD` and every page and API requires a session; leave it empty and the app
+behaves exactly as it always has, with no login at all. That keeps local development and
+the e2e suite unchanged while making a public deployment safe to share.
+
+The cookie holds only an expiry and an HMAC over it, signed with the password itself —
+the password is never stored in the browser, and changing it signs out every existing
+session. The gate lives in [`src/proxy.ts`](src/proxy.ts), which must sit beside `app/`
+rather than at the project root, since this project uses `src/`.
 
 ## How it works
 
