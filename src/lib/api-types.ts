@@ -22,6 +22,6 @@ export interface PickResponse {
 }
 
 export interface ApiErrorBody {
-  code: "NO_API_KEY" | "TMDB_ERROR" | "BAD_REQUEST" | "NOT_FOUND";
+  code: "NO_API_KEY" | "TMDB_ERROR" | "DATABASE_ERROR" | "BAD_REQUEST" | "NOT_FOUND";
   error: string;
 }

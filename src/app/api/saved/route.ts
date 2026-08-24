@@ -1,8 +1,12 @@
-import { badRequest } from "@/lib/api-errors";
+import { badRequest, errorResponse } from "@/lib/api-errors";
 import { listSaved, save, unsave } from "@/lib/library";
 
 export async function GET() {
-  return Response.json(await listSaved());
+  try {
+    return Response.json(await listSaved());
+  } catch (error) {
+    return errorResponse(error);
+  }
 }
 
 export async function POST(request: Request) {
@@ -27,19 +31,27 @@ export async function POST(request: Request) {
     return badRequest("year must be an integer or null");
   }
 
-  await save({
-    tmdbId: tmdbId as number,
-    title,
-    posterUrl: (posterUrl as string | undefined) ?? null,
-    year: (year as number | undefined) ?? null,
-  });
-  return Response.json({ ok: true });
+  try {
+    await save({
+      tmdbId: tmdbId as number,
+      title,
+      posterUrl: (posterUrl as string | undefined) ?? null,
+      year: (year as number | undefined) ?? null,
+    });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }
 
 export async function DELETE(request: Request) {
   const id = Number(new URL(request.url).searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return badRequest("id must be a positive integer");
 
-  await unsave(id);
-  return Response.json({ ok: true });
+  try {
+    await unsave(id);
+    return Response.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }
