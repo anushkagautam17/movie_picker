@@ -42,16 +42,24 @@ The token is only ever read on the server — it never reaches your browser.
 
 ### 3. Add a database
 
-Storage is PostgreSQL on [Neon](https://neon.tech). Create a project, then copy both
-connection strings it gives you into `.env`:
+Storage is PostgreSQL. This project runs on [Prisma Postgres](https://console.prisma.io),
+but any Postgres works — Neon, Supabase, Vercel Postgres, or a local server.
+
+Create a database, then put its connection string in `.env`:
 
 ```
-DATABASE_URL="…-pooler…"   # pooled — used by the running app
-DIRECT_URL="…"             # direct  — used by `prisma migrate` only
+DATABASE_URL="postgres://…"   # used by the running app
+DIRECT_URL="postgres://…"     # used by `prisma migrate`
 ```
 
-Both are needed. Poolers can't run the DDL that migrations issue, and serverless
-functions open a connection each, so the app must use the pooled endpoint.
+On Prisma Postgres both are the same pooled string; migrations run through it fine. On
+Neon they differ: `DATABASE_URL` must be the `-pooler` host (serverless functions open a
+connection each and exhaust a direct endpoint), while `DIRECT_URL` must be the direct one,
+because poolers can't run migration DDL.
+
+> Don't run the `prisma bootstrap` command the Prisma Console offers. It writes a starter
+> schema and would overwrite `prisma/schema.prisma`. This project already has its schema
+> and migration — the connection string is all you need.
 
 ### 4. Install and run
 
@@ -80,10 +88,12 @@ First e2e run only: `npx playwright install chromium`.
 
 ## Deploying to Vercel
 
-1. Set `TMDB_ACCESS_TOKEN`, `DATABASE_URL` (pooled) and `DIRECT_URL` (direct) in the
-   Vercel project's environment variables.
-2. Push. Vercel runs the `vercel-build` script, which applies migrations before
-   building: `prisma migrate deploy && next build`.
+1. Set **all three** of `TMDB_ACCESS_TOKEN`, `DATABASE_URL` and `DIRECT_URL` in the Vercel
+   project's environment variables, for the Production environment. A missing one fails
+   the build with `Connection url is empty`.
+2. Push. Vercel runs the `vercel-build` script, which applies migrations before building.
+
+Do **not** set `TEST_DATABASE_URL` in Vercel — it is only for the local e2e suite.
 
 `build` deliberately stays as plain `next build`, so running a local build can never
 apply migrations to production. `postinstall` handles `prisma generate`, which matters
@@ -103,7 +113,7 @@ If your filters return nothing, [`src/lib/relax.ts`](src/lib/relax.ts) drops the
 fixed order — streaming filter, then runtime, then genre override, then the rating floor —
 and the UI tells you which one it dropped.
 
-Your seen list and watchlist live in PostgreSQL (Neon) via Prisma. There is no user table —
+Your seen list and watchlist live in PostgreSQL via Prisma. There is no user table —
 single tenant means one user, so there's nobody to scope rows to.
 
 ### TMDB's runtime filter can't be trusted
@@ -128,20 +138,21 @@ folder.
 some networks. The app makes four attempts per request with backoff, so this usually
 recovers on its own; if `npm run tmdb:check` fails, run it again.
 
-**`prisma migrate` fails but the app works.** Migrations need `DIRECT_URL` — Neon's pooled
-endpoint can't run DDL. Check that the direct string (no `-pooler` in the host) is set.
+**`prisma migrate` fails but the app works.** On Neon, migrations need `DIRECT_URL` — its
+pooled endpoint can't run DDL. Check the direct string (no `-pooler` in the host) is set.
+Prisma Postgres has no such split.
 
-**`too many connections` from Neon.** The app is using a direct endpoint instead of the
+**`too many connections`.** On Neon, the app is using a direct endpoint instead of the
 pooled one. `DATABASE_URL` must be the `-pooler` host.
 
-**`TEST_DATABASE_URL is not set`** when running e2e. The suite wipes its database on every
-run, so it needs a database of its own — it refuses to run against `DATABASE_URL`.
+**`TEST_DATABASE_URL is not set`** when running e2e. The suite empties its tables on every
+run, so it needs a schema of its own: the same connection string as `DATABASE_URL` with
+`?schema=e2e_test` appended. It refuses to start if the schema is missing or is `public`.
 
-**e2e fails at `prisma migrate reset`.** Prisma 7 gates that command as a destructive
-action and demands explicit consent, which blocks unattended runs. The suite has not been
-run since the PostgreSQL migration. The narrower fix is to replace the reset in
-[e2e/global-setup.ts](e2e/global-setup.ts) with `prisma migrate deploy` followed by
-`TRUNCATE "SeenMovie", "SavedMovie"` — same clean slate, no gate.
+**`Timed out trying to acquire a postgres advisory lock`** during a migration. Pooled
+endpoints break Prisma's session-scoped advisory lock. Set
+`PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=true` for that command — `vercel-build` and the e2e
+setup already do.
 
 ### Making it yours
 
@@ -162,5 +173,11 @@ relaxation ladder, request validation and the API routes (TMDB mocked at the mod
 boundary).
 
 Playwright drives a real browser against a built app and a local TMDB stub
-([`e2e/mock-tmdb.mjs`](e2e/mock-tmdb.mjs)) — no API token needed, and it uses a throwaway
-database so your real seen list is never touched.
+([`e2e/mock-tmdb.mjs`](e2e/mock-tmdb.mjs)) — no API token needed. Its tables live in a
+separate `e2e_test` PostgreSQL schema inside the same database, so nothing expires and
+your real data is never touched.
+
+That isolation only works because [`src/lib/db.ts`](src/lib/db.ts) passes the schema to
+the adapter explicitly: the Prisma CLI honours `?schema=` in the connection string but
+`pg` ignores it, so without that the app would read and write `public` while migrations
+targeted `e2e_test`.
